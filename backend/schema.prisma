@@ -1,0 +1,136 @@
+// Prisma schema — supertype/subtype design (Class Table Inheritance,
+// shared primary key pattern). This is the EER-to-relational mapping for
+// a "total, disjoint" generalization: every User is exactly one role,
+// never more than one, never zero.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  student
+  warden
+  guard
+}
+
+enum RequestStatus {
+  pending
+  approved
+  rejected
+}
+
+// ─── Supertype ───────────────────────────────────────────────
+// ONLY attributes true of every role live here: identity, credentials,
+// contact info. No role-specific column is ever allowed onto this table —
+// that's the whole point of splitting it out.
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password      String   @map("password")
+  phone        String?
+  role         Role
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  // Exactly one of these is populated, matching `role`. Postgres has no
+  // native "exactly one of these relations exists" constraint, so this
+  // invariant is enforced where the row is created — inside a transaction
+  // in the registration controller (shown below), not left to convention.
+  student StudentProfile?
+  warden  WardenProfile?
+
+  @@map("users")
+}
+
+// ─── Subtype: Student ────────────────────────────────────────
+// userId is BOTH the primary key and the foreign key to User — the
+// "shared primary key" inheritance pattern. This row's identity literally
+// IS that User's identity; there's no second ID to ever drift out of sync.
+model StudentProfile {
+  userId        Int     @id @map("user_id")
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  regNo         String  @unique @map("reg_no")
+  branch        String
+  semester      Int
+  currentRoomId Int?    @map("current_room_id")
+  currentRoom   Room?   @relation(fields: [currentRoomId], references: [id])
+
+  roomRequests RoomRequest[]
+  outpasses    Outpass[]
+
+  @@map("student_profiles")
+}
+
+// ─── Subtype: Warden ─────────────────────────────────────────
+// No extra attribute today — but it owns relationships that are
+// conceptually "warden" actions, not generic user actions, which is
+// enough on its own to justify a subtype table.
+model WardenProfile {
+  userId Int  @id @map("user_id")
+  user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  roomRequestsProcessed RoomRequest[]
+  outpassesApproved     Outpass[]
+
+  @@map("warden_profiles")
+}
+
+// No GuardProfile model: as currently scoped, 'guard' has no distinguishing
+// attribute and no owned relationship. A bare User row with role = 'guard'
+// is the correct (not the lazy) choice until that changes.
+
+model Room {
+  id         Int              @id @default(autoincrement())
+  roomNumber String           @unique @map("room_number")
+  block      String?
+  capacity   Int              @default(2)
+  occupants  StudentProfile[] // typed as StudentProfile, not User — only students occupy rooms, enforced by the column's very type
+  requests   RoomRequest[]
+  createdAt  DateTime         @default(now()) @map("created_at")
+
+  @@map("rooms")
+}
+
+model RoomRequest {
+  id             Int            @id @default(autoincrement())
+  studentId      Int            @map("student_id")
+  student        StudentProfile @relation(fields: [studentId], references: [userId])
+  preferredBlock String?        @map("preferred_block")
+  preferredRoom String?        @map("preferred_room")
+  status         RequestStatus  @default(pending)
+  assignedRoomId Int?           @map("assigned_room_id")
+  assignedRoom   Room?          @relation(fields: [assignedRoomId], references: [id])
+  processedById  Int?           @map("processed_by")
+  processedBy    WardenProfile? @relation(fields: [processedById], references: [userId])
+  remarks        String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("room_requests")
+}
+
+model Outpass {
+  id           Int            @id @default(autoincrement())
+  studentId    Int            @map("student_id")
+  student      StudentProfile @relation(fields: [studentId], references: [userId])
+  reason       String
+  destination  String?
+  fromDate     DateTime       @map("from_date")
+  toDate       DateTime       @map("to_date")
+  status       RequestStatus  @default(pending)
+  approvedById Int?           @map("approved_by")
+  approvedBy   WardenProfile? @relation(fields: [approvedById], references: [userId])
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([studentId])
+  @@map("outpasses")
+}
