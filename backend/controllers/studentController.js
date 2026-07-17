@@ -17,7 +17,7 @@ const createRoomRequest = async (req, res) => {
         
         const student=await prisma.studentProfile.findUnique({
         where:{
-            studentId:req.user.id
+            userId:req.user.id
         }
         });
 
@@ -37,6 +37,11 @@ const createRoomRequest = async (req, res) => {
     }
     catch(err){
         console.error(err);
+        if(err.message==="STUDENT_ALREADY_ASSIGNED"){
+        return res.status(400).json({
+            message:"Student already has a room"
+        });
+        }
         res.status(500).json({ message: 'Could not create room request' });
     }
 }
@@ -50,7 +55,7 @@ const getRoomRequests = async (req, res) => {
             orderBy: { createdAt: 'desc' }
         });
 
-        res.status(200).json({ requests });
+        res.status(200).json( requests );
     }
     catch(err){
         console.error(err);

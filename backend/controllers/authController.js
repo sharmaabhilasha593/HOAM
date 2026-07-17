@@ -5,7 +5,7 @@ const bcrypt = require("bcryptjs");
 //register user
 const register = async(req,res)=>{
     try{
-        const { name, email, password, role, phone, regNo, branch, semester } = req.body;
+        const { name, email, password, role, regNo, branch, semester,phone } = req.body;
         if (!name || !email || !password || !role) {
         return res.status(400).json({ message: 'name, email, password, and role are required' });
         }
@@ -24,10 +24,10 @@ const register = async(req,res)=>{
             return res.status(400).json({message:"User already exists"});
         }
 
-        const hashpassword = await bcrypt.hash(password, 10);
+        const passwordHash = await bcrypt.hash(password, 10);
         const user = await prisma.$transaction(async (tx) => {
             const created = await tx.user.create({
-            data: { name, email, password: hashpassword, role, phone },
+            data: { name, email, passwordHash, role, phone },
         });
     
         if (role === 'student') {
@@ -69,7 +69,7 @@ const login=async(req,res)=>{
         if(!user){
             return res.status(400).json({message:"Invalid credentials"});
         }
-        const isMatch=await bcrypt.compare(password,user.password);
+        const isMatch=await bcrypt.compare(password,user.passwordHash);
         if(!isMatch){
             return res.status(400).json({message:"Invalid credentials"});
         }

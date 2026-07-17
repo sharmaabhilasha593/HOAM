@@ -7,9 +7,9 @@ const roleMiddleware= require('../middleware/roleMiddleware');
 //every route need login and warden role to access
 router.use(authMiddleware, roleMiddleware('warden'));
 
-router.get('/room-request', getRoomRequest);
+router.get('/room-requests', getRoomRequest);
 router.get('/rooms', getRooms);
-router.patch('/room-request/:id', updateRoomRequest);
-router.get('/outpass', getOutpasses);
-router.patch('/outpass/:id', updateOutpass);
+router.patch('/room-requests/:id', updateRoomRequest);
+router.get('/outpasses', getOutpasses);
+router.patch('/outpasses/:id', updateOutpass);
 module.exports = router;

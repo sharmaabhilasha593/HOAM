@@ -6,7 +6,7 @@ const getRoomRequest=async(req,res)=>{
     try{
         const status=req.query.status;
         const requests=await prisma.roomRequest.findMany({
-            where:{status},
+            where:status ? {status} : {},
             include: {
             student: {
             select: {
@@ -57,10 +57,10 @@ const updateRoomRequest=async(req,res)=>{
         return res.status(400).json({ message: "action must be 'approve' or 'reject'" });
     } 
     try{
-        if(action=='rejected'){
+        if(action==='rejected' || action==='reject'){
             const update=await prisma.roomRequest.update({
                 where: { id: requestId },
-                data: { status: 'rejected',processById: req.user.id, remarks },
+                data: { status: 'rejected',processedById: req.user.id, remarks },
             })
             return res.json(update);
         }
