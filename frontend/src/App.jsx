@@ -6,6 +6,7 @@ import Register from './pages/Register';
 import StudentDashboard from './pages/student/StudentDashboard';
 import WardenDashboard from './pages/warden/WardenDashboard';
 import GuardDashboard from './pages/guard/GuardDashboard';
+import Profile from './pages/Profile';
 
 // Sends a logged-in user to the dashboard that matches their role.
 const RoleHome = () => {
@@ -45,6 +46,14 @@ function App() {
         element={
           <ProtectedRoute allow={['guard']}>
             <GuardDashboard />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoute allow={['student', 'warden', 'guard']}>
+            <Profile />
           </ProtectedRoute>
         }
       />

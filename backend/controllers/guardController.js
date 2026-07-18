@@ -7,6 +7,7 @@ const getApprovedOutpasses = async (req, res) => {
       where: { status: 'approved' },
       include: {
         student: { select: { regNo: true, user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
       },
       orderBy: { fromDate: 'asc' },
     });
@@ -23,7 +24,6 @@ const verifyOutpass = async (req, res) => {
     const { regNo } = req.params;
     const now = new Date();
 
-   
     const activeOutpass = await prisma.outpass.findFirst({
       where: {
         status: 'approved',
@@ -33,6 +33,7 @@ const verifyOutpass = async (req, res) => {
       },
       include: {
         student: { select: { regNo: true, branch: true, user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
       },
     });
 
@@ -43,6 +44,10 @@ const verifyOutpass = async (req, res) => {
     const anyOutpass = await prisma.outpass.findFirst({
       where: { student: { regNo } },
       orderBy: { createdAt: 'desc' },
+      include: {
+        student: { select: { regNo: true, branch: true, user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
+      },
     });
 
     if (!anyOutpass) {
@@ -61,4 +66,40 @@ const verifyOutpass = async (req, res) => {
   }
 };
 
-module.exports = { getApprovedOutpasses, verifyOutpass };
+// PATCH /api/guard/outpasses/:id/verify
+const verifyOutpassById = async (req, res) => {
+  try {
+    const id = Number(req.params.id);
+    const outpass = await prisma.outpass.findUnique({
+      where: { id },
+    });
+
+    if (!outpass) {
+      return res.status(404).json({ message: 'Outpass not found' });
+    }
+
+    if (outpass.status !== 'approved') {
+      return res.status(400).json({ message: 'Only approved outpasses can be verified by a guard' });
+    }
+
+    const updated = await prisma.outpass.update({
+      where: { id },
+      data: {
+        guardVerified: true,
+        verifiedAt: new Date(),
+        verifiedById: req.user.id,
+      },
+      include: {
+        student: { select: { regNo: true, user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
+      },
+    });
+
+    res.json({ message: 'Outpass verified successfully', outpass: updated });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Verification failed' });
+  }
+};
+
+module.exports = { getApprovedOutpasses, verifyOutpass, verifyOutpassById };

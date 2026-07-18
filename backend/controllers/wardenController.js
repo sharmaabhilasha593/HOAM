@@ -109,6 +109,7 @@ const getOutpasses = async (req, res) => {
       where: status ? { status } : {},
       include: {
         student: { select: { regNo: true, user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
       },
       orderBy: { createdAt: 'desc' },
     });

@@ -178,6 +178,11 @@ const StudentDashboard = () => {
                       <div className="request-meta">
                         {new Date(o.fromDate).toLocaleString()} → {new Date(o.toDate).toLocaleString()}
                         {o.destination && <> · {o.destination}</>}
+                        {o.guardVerified && (
+                          <div style={{ color: 'var(--stamp-green)', marginTop: 4 }}>
+                            ✓ Verified at gate by {o.verifiedBy?.name || 'guard'} at {new Date(o.verifiedAt).toLocaleString()}
+                          </div>
+                        )}
                       </div>
                     </div>
                     <StatusStamp status={o.status} />

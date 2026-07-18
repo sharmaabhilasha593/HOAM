@@ -10,6 +10,7 @@ const GuardDashboard = () => {
   const [regNo, setRegNo] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState(null);
+  const [verifyingId, setVerifyingId] = useState(null);
 
   const loadApproved = async () => {
     setLoading(true);
@@ -38,6 +39,24 @@ const GuardDashboard = () => {
       setResult(err.response?.data || { valid: false, message: 'Verification failed' });
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const handleVerifyById = async (id) => {
+    setVerifyingId(id);
+    try {
+      const { data } = await api.patch(`/guard/outpasses/${id}/verify`);
+      await loadApproved();
+      if (result && result.outpass && result.outpass.id === id) {
+        setResult({
+          valid: true,
+          outpass: data.outpass,
+        });
+      }
+    } catch (err) {
+      alert(err.response?.data?.message || 'Verification failed');
+    } finally {
+      setVerifyingId(null);
     }
   };
 
@@ -71,9 +90,36 @@ const GuardDashboard = () => {
                 fontWeight: 500,
               }}
             >
-              {result.valid
-                ? `Valid outpass — ${result.outpass.student.user.name} (${result.outpass.student.regNo}) may exit until ${new Date(result.outpass.toDate).toLocaleString()}.`
-                : result.message}
+              {result.valid ? (
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                  <div>
+                    <div>
+                      Valid outpass — {result.outpass.student.user.name} ({result.outpass.student.regNo}) may exit until {new Date(result.outpass.toDate).toLocaleString()}.
+                    </div>
+                    {result.outpass.guardVerified ? (
+                      <div style={{ fontSize: '13px', marginTop: 4, color: 'var(--stamp-green)' }}>
+                        ✓ Already verified at gate by {result.outpass.verifiedBy?.name || 'guard'} at {new Date(result.outpass.verifiedAt).toLocaleString()}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: '13px', marginTop: 4, color: 'var(--ink-soft)' }}>
+                        Pending gate verification
+                      </div>
+                    )}
+                  </div>
+                  {!result.outpass.guardVerified && (
+                    <button
+                      className="btn btn-primary"
+                      style={{ padding: '6px 12px', fontSize: '13px' }}
+                      disabled={verifyingId === result.outpass.id}
+                      onClick={() => handleVerifyById(result.outpass.id)}
+                    >
+                      {verifyingId === result.outpass.id ? 'Verifying...' : 'Verify Exit'}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                result.message
+              )}
             </div>
           )}
         </div>
@@ -93,8 +139,22 @@ const GuardDashboard = () => {
                   <div className="request-title">{o.student.user.name} <span className="mono help-text">{o.student.regNo}</span></div>
                   <div className="request-meta">
                     {o.reason} · {new Date(o.fromDate).toLocaleString()} → {new Date(o.toDate).toLocaleString()}
+                    {o.guardVerified && (
+                      <div style={{ color: 'var(--stamp-green)', marginTop: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
+                        ✓ Verified at gate by {o.verifiedBy?.name || 'guard'} at {new Date(o.verifiedAt).toLocaleString()}
+                      </div>
+                    )}
                   </div>
                 </div>
+                {!o.guardVerified && (
+                  <button
+                    className="btn btn-primary"
+                    disabled={verifyingId === o.id}
+                    onClick={() => handleVerifyById(o.id)}
+                  >
+                    {verifyingId === o.id ? 'Verifying...' : 'Verify Exit'}
+                  </button>
+                )}
               </div>
             ))
           )}

@@ -15,6 +15,7 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/student', require('./routes/studentRoutes'));
 app.use('/api/warden', require('./routes/wardenRoutes'));
 app.use('/api/guard', require('./routes/guardRoutes'));
+app.use('/api/users', require('./routes/userRoutes'));
 
 
 app.use((req, res) => res.status(404).json({ message: 'Route not found' }));

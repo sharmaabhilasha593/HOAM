@@ -96,6 +96,9 @@ const getOutpasses = async (req, res) => {
     try {
         const outpasses = await prisma.outpass.findMany({
         where: { studentId: req.user.id },
+        include: {
+            verifiedBy: { select: { name: true } },
+        },
         orderBy: { createdAt: 'desc' },
         });
         res.json(outpasses);

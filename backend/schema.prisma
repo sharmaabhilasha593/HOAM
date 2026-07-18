@@ -32,7 +32,7 @@ model User {
   id           Int      @id @default(autoincrement())
   name         String
   email        String   @unique
-  passwordHash      String   @map("password")
+  passwordHash      String   @map("password_hash")
   phone        String?
   role         Role
   createdAt    DateTime @default(now()) @map("created_at")
@@ -44,6 +44,7 @@ model User {
   // in the registration controller (shown below), not left to convention.
   student StudentProfile?
   warden  WardenProfile?
+  outpassesVerified Outpass[]
 
   @@map("users")
 }
@@ -129,6 +130,11 @@ model Outpass {
   approvedBy   WardenProfile? @relation(fields: [approvedById], references: [userId])
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
+
+  guardVerified Boolean   @default(false) @map("guard_verified")
+  verifiedAt    DateTime? @map("verified_at")
+  verifiedById  Int?      @map("verified_by")
+  verifiedBy    User?     @relation(fields: [verifiedById], references: [id])
 
   @@index([status])
   @@index([studentId])
