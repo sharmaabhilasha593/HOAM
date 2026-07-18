@@ -50,7 +50,7 @@ function App() {
         }
       />
       <Route
-        path="/profile"
+        path="/profile/:studentId?"
         element={
           <ProtectedRoute allow={['student', 'warden', 'guard']}>
             <Profile />

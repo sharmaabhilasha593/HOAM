@@ -3,6 +3,9 @@ const prisma = require('../lib/prisma');
 const createRoomRequest = async (req, res) => {
     try{
         const {preferredBlock,preferredRoom} = req.body;
+        if (!preferredBlock || !['GH1', 'GH2', 'GH3'].includes(preferredBlock)) {
+            return res.status(400).json({ message: 'Preferred Block must be GH1, GH2, or GH3' });
+        }
         
         const existingRequest = await prisma.roomRequest.findFirst({
             where: {

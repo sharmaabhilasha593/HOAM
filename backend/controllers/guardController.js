@@ -82,6 +82,10 @@ const verifyOutpassById = async (req, res) => {
       return res.status(400).json({ message: 'Only approved outpasses can be verified by a guard' });
     }
 
+    if (new Date() > new Date(outpass.toDate)) {
+      return res.status(400).json({ message: 'Outpass has expired and cannot be verified' });
+    }
+
     const updated = await prisma.outpass.update({
       where: { id },
       data: {

@@ -110,10 +110,10 @@ const GuardDashboard = () => {
                     <button
                       className="btn btn-primary"
                       style={{ padding: '6px 12px', fontSize: '13px' }}
-                      disabled={verifyingId === result.outpass.id}
+                      disabled={verifyingId === result.outpass.id || new Date() > new Date(result.outpass.toDate)}
                       onClick={() => handleVerifyById(result.outpass.id)}
                     >
-                      {verifyingId === result.outpass.id ? 'Verifying...' : 'Verify Exit'}
+                      {new Date() > new Date(result.outpass.toDate) ? 'Expired' : (verifyingId === result.outpass.id ? 'Verifying...' : 'Verify Exit')}
                     </button>
                   )}
                 </div>
@@ -149,10 +149,10 @@ const GuardDashboard = () => {
                 {!o.guardVerified && (
                   <button
                     className="btn btn-primary"
-                    disabled={verifyingId === o.id}
+                    disabled={verifyingId === o.id || new Date() > new Date(o.toDate)}
                     onClick={() => handleVerifyById(o.id)}
                   >
-                    {verifyingId === o.id ? 'Verifying...' : 'Verify Exit'}
+                    {new Date() > new Date(o.toDate) ? 'Expired' : (verifyingId === o.id ? 'Verifying...' : 'Verify Exit')}
                   </button>
                 )}
               </div>

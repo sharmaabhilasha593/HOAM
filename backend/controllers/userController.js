@@ -27,6 +27,14 @@ const getUserProfile = async (req, res) => {
                 block: true,
               },
             },
+            roomRequests: {
+              include: { assignedRoom: true },
+              orderBy: { createdAt: 'desc' },
+            },
+            outpasses: {
+              include: { verifiedBy: { select: { name: true } } },
+              orderBy: { createdAt: 'desc' },
+            },
           },
         },
       },

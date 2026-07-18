@@ -36,6 +36,10 @@ const StudentDashboard = () => {
 
   const submitRoomRequest = async (e) => {
     e.preventDefault();
+    if (!['GH1', 'GH2', 'GH3'].includes(roomForm.preferredBlock)) {
+      setError('Please select a preferred block (GH1, GH2, or GH3)');
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -83,13 +87,18 @@ const StudentDashboard = () => {
               <h3>Request a room</h3>
               <form onSubmit={submitRoomRequest}>
                 <div className="field">
-                  <label htmlFor="preferredBlock">Preferred block (optional)</label>
-                  <input
+                  <label htmlFor="preferredBlock">Preferred block</label>
+                  <select
                     id="preferredBlock"
                     value={roomForm.preferredBlock}
                     onChange={(e) => setRoomForm({ preferredBlock: e.target.value })}
-                    placeholder="e.g. Block C"
-                  />
+                    required
+                  >
+                    <option value="">Select Block...</option>
+                    <option value="GH1">GH1</option>
+                    <option value="GH2">GH2</option>
+                    <option value="GH3">GH3</option>
+                  </select>
                 </div>
                 <button className="btn btn-primary" disabled={submitting}>
                   {submitting ? 'Submitting…' : 'Submit request'}
