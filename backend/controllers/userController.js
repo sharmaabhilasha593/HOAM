@@ -24,11 +24,20 @@ const getUserProfile = async (req, res) => {
               select: {
                 id: true,
                 roomNumber: true,
-                block: true,
+                hostel: {
+                  select: { name: true }
+                },
               },
             },
             roomRequests: {
-              include: { assignedRoom: true },
+              include: {
+                preferredHostel: true,
+                preferredRoom: true,
+                assignedRoom: { include: { hostel: true } }
+              },
+              orderBy: { createdAt: 'desc' },
+            },
+            vacateRequests: {
               orderBy: { createdAt: 'desc' },
             },
             outpasses: {

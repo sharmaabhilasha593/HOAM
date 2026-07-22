@@ -98,7 +98,7 @@ const Profile = () => {
                         <div className="profile-meta-item">
                           <span className="profile-meta-label">Hostel</span>
                           <span className="profile-meta-value">
-                            {profile.student.currentRoom?.block || 'Not Allotted'}
+                            {profile.student.currentRoom?.hostel?.name || profile.student.currentRoom?.block || 'Not Allotted'}
                           </span>
                         </div>
                       </>
@@ -118,13 +118,38 @@ const Profile = () => {
                         {profile.student.roomRequests.map((req) => (
                           <div key={req.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', border: '1px solid var(--line)', borderRadius: 'var(--radius)', background: 'var(--bg)' }}>
                             <div>
-                              <strong>{req.preferredBlock ? `Preferred Block: ${req.preferredBlock}` : 'No block preference'}</strong>
+                              <strong>
+                                {req.preferredHostel ? `Hostel: ${req.preferredHostel.name}` : (req.preferredBlock ? `Preferred Block: ${req.preferredBlock}` : 'No hostel preference')}
+                                {req.preferredRoom && ` · Preferred Room: ${req.preferredRoom.roomNumber}`}
+                              </strong>
                               <div className="help-text" style={{ fontSize: 12, marginTop: 4 }}>
                                 Submitted on {new Date(req.createdAt).toLocaleDateString()}
-                                {req.assignedRoom && <> · Assigned room: <span className="mono">{req.assignedRoom.roomNumber}</span></>}
+                                {req.assignedRoom && <> · Assigned room: <span className="mono">{req.assignedRoom.roomNumber} ({req.assignedRoom.hostel?.name || 'Hostel'})</span></>}
                               </div>
                             </div>
                             <StatusStamp status={req.status} />
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div>
+                    <h3>Vacate Request History</h3>
+                    {!profile.student.vacateRequests || profile.student.vacateRequests.length === 0 ? (
+                      <p className="help-text">No vacate requests found.</p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+                        {profile.student.vacateRequests.map((vr) => (
+                          <div key={vr.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 14px', border: '1px solid var(--line)', borderRadius: 'var(--radius)', background: 'var(--bg)' }}>
+                            <div>
+                              <strong>Vacate Request #{vr.id}</strong>
+                              <div className="help-text" style={{ fontSize: 12, marginTop: 4 }}>
+                                Submitted on {new Date(vr.createdAt).toLocaleDateString()}
+                                {vr.remarks && <> · Remarks: {vr.remarks}</>}
+                              </div>
+                            </div>
+                            <StatusStamp status={vr.status} />
                           </div>
                         ))}
                       </div>

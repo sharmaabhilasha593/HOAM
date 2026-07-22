@@ -62,8 +62,9 @@ model StudentProfile {
   currentRoomId Int?    @map("current_room_id")
   currentRoom   Room?   @relation(fields: [currentRoomId], references: [id])
 
-  roomRequests RoomRequest[]
-  outpasses    Outpass[]
+  roomRequests   RoomRequest[]
+  outpasses      Outpass[]
+  vacateRequests VacateRequest[]
 
   @@map("student_profiles")
 }
@@ -76,8 +77,9 @@ model WardenProfile {
   userId Int  @id @map("user_id")
   user   User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  roomRequestsProcessed RoomRequest[]
-  outpassesApproved     Outpass[]
+  roomRequestsProcessed   RoomRequest[]
+  outpassesApproved       Outpass[]
+  vacateRequestsProcessed VacateRequest[]
 
   @@map("warden_profiles")
 }
@@ -86,35 +88,65 @@ model WardenProfile {
 // attribute and no owned relationship. A bare User row with role = 'guard'
 // is the correct (not the lazy) choice until that changes.
 
-model Room {
-  id         Int              @id @default(autoincrement())
-  roomNumber String           @unique @map("room_number")
-  block      String?
-  capacity   Int              @default(2)
-  occupants  StudentProfile[] // typed as StudentProfile, not User — only students occupy rooms, enforced by the column's very type
-  requests   RoomRequest[]
-  createdAt  DateTime         @default(now()) @map("created_at")
+model Hostel {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  rooms     Room[]
+  roomRequests RoomRequest[]
+  createdAt DateTime @default(now()) @map("created_at")
 
+  @@map("hostels")
+}
+
+model Room {
+  id                Int              @id @default(autoincrement())
+  roomNumber        String           @map("room_number")
+  hostelId          Int              @map("hostel_id")
+  hostel            Hostel           @relation(fields: [hostelId], references: [id], onDelete: Cascade)
+  capacity          Int              @default(2)
+  occupants         StudentProfile[] // typed as StudentProfile, not User — only students occupy rooms, enforced by the column's very type
+  requests          RoomRequest[]    @relation("AssignedRoom")
+  preferredRequests RoomRequest[]    @relation("PreferredRoom")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  @@unique([hostelId, roomNumber])
   @@map("rooms")
 }
 
 model RoomRequest {
-  id             Int            @id @default(autoincrement())
-  studentId      Int            @map("student_id")
-  student        StudentProfile @relation(fields: [studentId], references: [userId])
-  preferredBlock String?        @map("preferred_block")
-  preferredRoom String?        @map("preferred_room")
-  status         RequestStatus  @default(pending)
-  assignedRoomId Int?           @map("assigned_room_id")
-  assignedRoom   Room?          @relation(fields: [assignedRoomId], references: [id])
-  processedById  Int?           @map("processed_by")
-  processedBy    WardenProfile? @relation(fields: [processedById], references: [userId])
-  remarks        String?
-  createdAt      DateTime       @default(now()) @map("created_at")
-  updatedAt      DateTime       @updatedAt @map("updated_at")
+  id                Int            @id @default(autoincrement())
+  studentId         Int            @map("student_id")
+  student           StudentProfile @relation(fields: [studentId], references: [userId])
+  preferredHostelId Int?           @map("preferred_hostel_id")
+  preferredHostel   Hostel?        @relation(fields: [preferredHostelId], references: [id])
+  preferredRoomId   Int?           @map("preferred_room_id")
+  preferredRoom     Room?          @relation("PreferredRoom", fields: [preferredRoomId], references: [id])
+  status            RequestStatus  @default(pending)
+  assignedRoomId    Int?           @map("assigned_room_id")
+  assignedRoom      Room?          @relation("AssignedRoom", fields: [assignedRoomId], references: [id])
+  processedById     Int?           @map("processed_by")
+  processedBy       WardenProfile? @relation(fields: [processedById], references: [userId])
+  remarks           String?
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
 
   @@index([status])
   @@map("room_requests")
+}
+
+model VacateRequest {
+  id            Int            @id @default(autoincrement())
+  studentId     Int            @map("student_id")
+  student       StudentProfile @relation(fields: [studentId], references: [userId])
+  status        RequestStatus  @default(pending)
+  processedById Int?           @map("processed_by")
+  processedBy   WardenProfile? @relation(fields: [processedById], references: [userId])
+  remarks       String?
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("vacate_requests")
 }
 
 model Outpass {

@@ -8,8 +8,10 @@ const WardenDashboard = () => {
   const [tab, setTab] = useState('room');
 
   const [roomRequests, setRoomRequests] = useState([]);
+  const [vacateRequests, setVacateRequests] = useState([]);
   const [outpasses, setOutpasses] = useState([]);
   const [rooms, setRooms] = useState([]);
+  const [hostelsList, setHostelsList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actingOn, setActingOn] = useState(null); // id of the row currently submitting
@@ -28,30 +30,43 @@ const WardenDashboard = () => {
   const [occupancyData, setOccupancyData] = useState([]);
   const [loadingOccupancy, setLoadingOccupancy] = useState(false);
 
+  // Management tab forms
+  const [newHostelName, setNewHostelName] = useState('');
+  const [newRoomHostelId, setNewRoomHostelId] = useState('');
+  const [newRoomNumber, setNewRoomNumber] = useState('');
+  const [newRoomCapacity, setNewRoomCapacity] = useState('2');
+  const [submittingMgmt, setSubmittingMgmt] = useState(false);
+
   const loadData = async (status = statusFilter, hostel = hostelFilter) => {
     setLoading(true);
     setError('');
     try {
       const roomParams = {};
       const outpassParams = {};
+      const vacateParams = {};
 
       if (status !== 'All') {
         roomParams.status = status.toLowerCase();
         outpassParams.status = status.toLowerCase();
+        vacateParams.status = status.toLowerCase();
       }
       if (hostel !== 'All') {
         roomParams.hostel = hostel;
         outpassParams.hostel = hostel;
       }
 
-      const [roomReqRes, outpassRes, roomsRes] = await Promise.all([
+      const [roomReqRes, vacateRes, outpassRes, roomsRes, hostelsRes] = await Promise.all([
         api.get('/warden/room-requests', { params: roomParams }),
+        api.get('/warden/vacate-requests', { params: vacateParams }),
         api.get('/warden/outpasses', { params: outpassParams }),
         api.get('/warden/rooms'),
+        api.get('/warden/hostels'),
       ]);
       setRoomRequests(roomReqRes.data);
+      setVacateRequests(vacateRes.data);
       setOutpasses(outpassRes.data);
       setRooms(roomsRes.data);
+      setHostelsList(hostelsRes.data);
     } catch (err) {
       setError(err.response?.data?.message || 'Could not load requests');
     } finally {
@@ -93,8 +108,8 @@ const WardenDashboard = () => {
       if (action === 'approve') {
         const roomNum = roomNumberInput[id];
         const reqItem = roomRequests.find((req) => req.id === id);
-        const preferredHostel = reqItem?.preferredBlock;
-        const hst = hostelInput[id] !== undefined ? hostelInput[id] : (['GH1', 'GH2', 'GH3'].includes(preferredHostel) ? preferredHostel : 'GH1');
+        const preferredHostelName = reqItem?.preferredHostel?.name || reqItem?.preferredBlock;
+        const hst = hostelInput[id] !== undefined ? hostelInput[id] : (preferredHostelName || (hostelsList[0]?.name || 'GH1'));
 
         if (!roomNum || !roomNum.trim()) {
           setError('Enter room number before approving');
@@ -113,6 +128,19 @@ const WardenDashboard = () => {
     }
   };
 
+  const decideVacateRequest = async (id, action) => {
+    setActingOn(id);
+    setError('');
+    try {
+      await api.patch(`/warden/vacate-requests/${id}`, { action });
+      await loadData(statusFilter, hostelFilter);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not process vacate request');
+    } finally {
+      setActingOn(null);
+    }
+  };
+
   const decideOutpass = async (id, action) => {
     setActingOn(id);
     setError('');
@@ -126,7 +154,55 @@ const WardenDashboard = () => {
     }
   };
 
+  const handleCreateHostel = async (e) => {
+    e.preventDefault();
+    if (!newHostelName.trim()) return;
+    setSubmittingMgmt(true);
+    setError('');
+    try {
+      await api.post('/warden/hostels', { name: newHostelName.trim() });
+      setNewHostelName('');
+      await loadData(statusFilter, hostelFilter);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not create hostel');
+    } finally {
+      setSubmittingMgmt(false);
+    }
+  };
+
+  const handleCreateRoom = async (e) => {
+    e.preventDefault();
+    if (!newRoomHostelId || !newRoomNumber.trim() || !newRoomCapacity) return;
+    setSubmittingMgmt(true);
+    setError('');
+    try {
+      await api.post('/warden/rooms', {
+        hostelId: Number(newRoomHostelId),
+        roomNumber: newRoomNumber.trim(),
+        capacity: Number(newRoomCapacity)
+      });
+      setNewRoomNumber('');
+      await loadData(statusFilter, hostelFilter);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not create room');
+    } finally {
+      setSubmittingMgmt(false);
+    }
+  };
+
+  const handleEmptyRoom = async (studentId) => {
+    if (!window.confirm('Are you sure you want to remove this student from their room allocation?')) return;
+    setError('');
+    try {
+      await api.post(`/warden/empty-room/${studentId}`);
+      await loadData(statusFilter, hostelFilter);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Could not empty room');
+    }
+  };
+
   const pendingRoomRequests = roomRequests.filter((r) => r.status === 'pending');
+  const pendingVacateRequests = vacateRequests.filter((v) => v.status === 'pending');
   const pendingOutpasses = outpasses.filter((o) => o.status === 'pending');
 
   return (
@@ -164,9 +240,9 @@ const WardenDashboard = () => {
               }}
             >
               <option value="All">All Hostels</option>
-              <option value="GH1">GH1</option>
-              <option value="GH2">GH2</option>
-              <option value="GH3">GH3</option>
+              {hostelsList.map((h) => (
+                <option key={h.id} value={h.name}>{h.name}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -176,11 +252,17 @@ const WardenDashboard = () => {
           <div className={`tab ${tab === 'room' ? 'active' : ''}`} onClick={() => setTab('room')}>
             Room requests {pendingRoomRequests.length > 0 && `(${pendingRoomRequests.length})`}
           </div>
+          <div className={`tab ${tab === 'vacate' ? 'active' : ''}`} onClick={() => setTab('vacate')}>
+            Vacate requests {pendingVacateRequests.length > 0 && `(${pendingVacateRequests.length})`}
+          </div>
           <div className={`tab ${tab === 'outpass' ? 'active' : ''}`} onClick={() => setTab('outpass')}>
             Outpasses {pendingOutpasses.length > 0 && `(${pendingOutpasses.length})`}
           </div>
           <div className={`tab ${tab === 'occupancy' ? 'active' : ''}`} onClick={() => setTab('occupancy')}>
             Room occupancy
+          </div>
+          <div className={`tab ${tab === 'management' ? 'active' : ''}`} onClick={() => setTab('management')}>
+            Hostels & Rooms
           </div>
         </div>
 
@@ -204,8 +286,9 @@ const WardenDashboard = () => {
                       <span className="mono help-text">{r.student.regNo}</span>
                     </div>
                     <div className="request-meta">
-                      {r.preferredBlock ? `Preferred block: ${r.preferredBlock}` : 'No block preference'}
-                      {r.assignedRoom && <> · Assigned <span className="mono">{r.assignedRoom.roomNumber} ({r.assignedRoom.block || 'No block'})</span></>}
+                      {r.preferredHostel ? `Preferred hostel: ${r.preferredHostel.name}` : (r.preferredBlock ? `Preferred block: ${r.preferredBlock}` : 'No hostel preference')}
+                      {r.preferredRoom && ` · Preferred room: ${r.preferredRoom.roomNumber}`}
+                      {r.assignedRoom && <> · Assigned <span className="mono">{r.assignedRoom.roomNumber} ({r.assignedRoom.hostel?.name || r.assignedRoom.block || 'Hostel'})</span></>}
                     </div>
                   </div>
 
@@ -215,17 +298,17 @@ const WardenDashboard = () => {
                         type="text"
                         placeholder="Room No."
                         style={{ width: '100px', padding: '6px', borderRadius: '4px', border: '1px solid var(--line)' }}
-                        value={roomNumberInput[r.id] || ''}
+                        value={roomNumberInput[r.id] !== undefined ? roomNumberInput[r.id] : (r.preferredRoom?.roomNumber || '')}
                         onChange={(e) => setRoomNumberInput({ ...roomNumberInput, [r.id]: e.target.value })}
                       />
                       <select
-                        style={{ width: '90px', padding: '6px', borderRadius: '4px', border: '1px solid var(--line)' }}
-                        value={hostelInput[r.id] !== undefined ? hostelInput[r.id] : (['GH1', 'GH2', 'GH3'].includes(r.preferredBlock) ? r.preferredBlock : 'GH1')}
+                        style={{ width: '110px', padding: '6px', borderRadius: '4px', border: '1px solid var(--line)' }}
+                        value={hostelInput[r.id] !== undefined ? hostelInput[r.id] : (r.preferredHostel?.name || r.preferredBlock || (hostelsList[0]?.name || ''))}
                         onChange={(e) => setHostelInput({ ...hostelInput, [r.id]: e.target.value })}
                       >
-                        <option value="GH1">GH1</option>
-                        <option value="GH2">GH2</option>
-                        <option value="GH3">GH3</option>
+                        {hostelsList.map((h) => (
+                          <option key={h.id} value={h.name}>{h.name}</option>
+                        ))}
                       </select>
                       <button
                         className="btn btn-approve"
@@ -244,6 +327,55 @@ const WardenDashboard = () => {
                     </div>
                   ) : (
                     <StatusStamp status={r.status} />
+                  )}
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'vacate' && (
+          <div className="card">
+            <h3>Vacate requests</h3>
+            {loading ? (
+              <p className="help-text">Loading…</p>
+            ) : vacateRequests.length === 0 ? (
+              <div className="empty-state">No vacate requests found.</div>
+            ) : (
+              vacateRequests.map((v) => (
+                <div className="request-row" key={v.id}>
+                  <div className="request-main">
+                    <div className="request-title">
+                      <Link to={`/profile/${v.studentId}`} style={{ color: 'var(--navy)', textDecoration: 'underline', fontWeight: 'bold' }}>
+                        {v.student.user.name}
+                      </Link>{' '}
+                      <span className="mono help-text">{v.student.regNo}</span>
+                    </div>
+                    <div className="request-meta">
+                      Current Room: <span className="mono">{v.student.currentRoom ? `${v.student.currentRoom.roomNumber} (${v.student.currentRoom.hostel?.name || 'Hostel'})` : 'None'}</span>
+                      {' · '}Submitted {new Date(v.createdAt).toLocaleDateString()}
+                    </div>
+                  </div>
+
+                  {v.status === 'pending' ? (
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button
+                        className="btn btn-approve"
+                        disabled={actingOn === v.id}
+                        onClick={() => decideVacateRequest(v.id, 'approve')}
+                      >
+                        Approve
+                      </button>
+                      <button
+                        className="btn btn-reject"
+                        disabled={actingOn === v.id}
+                        onClick={() => decideVacateRequest(v.id, 'reject')}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ) : (
+                    <StatusStamp status={v.status} />
                   )}
                 </div>
               ))
@@ -344,6 +476,7 @@ const WardenDashboard = () => {
                       <th style={{ padding: '10px 8px' }}>Registration Number</th>
                       <th style={{ padding: '10px 8px' }}>Branch</th>
                       <th style={{ padding: '10px 8px' }}>Semester</th>
+                      <th style={{ padding: '10px 8px' }}>Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -363,6 +496,17 @@ const WardenDashboard = () => {
                         <td style={{ padding: '10px 8px' }} className="mono">{occ.regNo}</td>
                         <td style={{ padding: '10px 8px' }}>{occ.branch}</td>
                         <td style={{ padding: '10px 8px' }}>{occ.semester}</td>
+                        <td style={{ padding: '10px 8px' }}>
+                          {occ.studentId && (
+                            <button
+                              className="btn btn-ghost"
+                              style={{ padding: '4px 8px', fontSize: '12px', color: 'var(--stamp-red)' }}
+                              onClick={() => handleEmptyRoom(occ.studentId)}
+                            >
+                              Empty
+                            </button>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -370,6 +514,127 @@ const WardenDashboard = () => {
               </div>
             )}
           </div>
+        )}
+
+        {tab === 'management' && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 20 }}>
+              <div className="card">
+                <h3>Add New Hostel</h3>
+                <form onSubmit={handleCreateHostel}>
+                  <div className="field">
+                    <label htmlFor="newHostelName">Hostel Name</label>
+                    <input
+                      id="newHostelName"
+                      type="text"
+                      placeholder="e.g. GH1"
+                      required
+                      value={newHostelName}
+                      onChange={(e) => setNewHostelName(e.target.value)}
+                    />
+                  </div>
+                  <button className="btn btn-primary" disabled={submittingMgmt}>
+                    {submittingMgmt ? 'Saving...' : 'Add Hostel'}
+                  </button>
+                </form>
+              </div>
+
+              <div className="card">
+                <h3>Add New Room</h3>
+                <form onSubmit={handleCreateRoom}>
+                  <div className="field">
+                    <label htmlFor="newRoomHostelId">Select Hostel</label>
+                    <select
+                      id="newRoomHostelId"
+                      required
+                      value={newRoomHostelId}
+                      onChange={(e) => setNewRoomHostelId(e.target.value)}
+                    >
+                      <option value="">Choose Hostel...</option>
+                      {hostelsList.map((h) => (
+                        <option key={h.id} value={h.id}>{h.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label htmlFor="newRoomNumber">Room Number</label>
+                    <input
+                      id="newRoomNumber"
+                      type="text"
+                      placeholder="e.g. 101"
+                      required
+                      value={newRoomNumber}
+                      onChange={(e) => setNewRoomNumber(e.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="newRoomCapacity">Capacity</label>
+                    <input
+                      id="newRoomCapacity"
+                      type="number"
+                      min="1"
+                      max="10"
+                      required
+                      value={newRoomCapacity}
+                      onChange={(e) => setNewRoomCapacity(e.target.value)}
+                    />
+                  </div>
+                  <button className="btn btn-primary" disabled={submittingMgmt}>
+                    {submittingMgmt ? 'Saving...' : 'Add Room'}
+                  </button>
+                </form>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3>Hostel & Room List</h3>
+              {hostelsList.length === 0 ? (
+                <div className="empty-state">No hostels created yet.</div>
+              ) : (
+                hostelsList.map((h) => (
+                  <div key={h.id} style={{ marginBottom: 24 }}>
+                    <h4 style={{ margin: '0 0 8px 0', color: 'var(--navy)', borderBottom: '1px solid var(--line)', paddingBottom: 6 }}>
+                      {h.name} ({h.rooms ? h.rooms.length : 0} Rooms)
+                    </h4>
+                    {!h.rooms || h.rooms.length === 0 ? (
+                      <p className="help-text">No rooms in this hostel.</p>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 12, marginTop: 8 }}>
+                        {h.rooms.map((rm) => (
+                          <div key={rm.id} style={{ border: '1px solid var(--line)', borderRadius: 'var(--radius)', padding: '10px 12px', background: 'var(--bg)' }}>
+                            <div style={{ fontWeight: 'bold', display: 'flex', justifyContent: 'space-between' }}>
+                              <span>Room {rm.roomNumber}</span>
+                              <span className="mono help-text" style={{ fontSize: 12 }}>
+                                {rm.occupants ? rm.occupants.length : 0}/{rm.capacity}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 12, marginTop: 6, color: 'var(--ink-soft)' }}>
+                              {rm.occupants && rm.occupants.length > 0 ? (
+                                rm.occupants.map((occ) => (
+                                  <div key={occ.userId} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
+                                    <span>{occ.regNo}</span>
+                                    <button
+                                      className="btn btn-ghost"
+                                      style={{ padding: '2px 6px', fontSize: '11px', color: 'var(--stamp-red)' }}
+                                      onClick={() => handleEmptyRoom(occ.userId)}
+                                    >
+                                      Remove
+                                    </button>
+                                  </div>
+                                ))
+                              ) : (
+                                <span style={{ fontStyle: 'italic' }}>Empty</span>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
       </div>
     </>
