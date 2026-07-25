@@ -281,20 +281,24 @@ const getStudentProfileForWarden = async (req, res) => {
   }
 };
 
-// GET /api/warden/occupancy
+// GET /api/warden/occupancy (with server-side pagination)
 const getOccupancy = async (req, res) => {
   try {
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = Math.max(1, parseInt(req.query.limit) || 20);
+    const skip = (page - 1) * limit;
+
     const { roomNumber, studentName } = req.query;
 
     const where = {};
-    if (roomNumber) {
+    if (roomNumber && roomNumber.trim()) {
       where.roomNumber = {
         contains: roomNumber.trim(),
         mode: 'insensitive',
       };
     }
 
-    if (studentName) {
+    if (studentName && studentName.trim()) {
       where.occupants = {
         some: {
           user: {
@@ -306,6 +310,8 @@ const getOccupancy = async (req, res) => {
         }
       };
     }
+
+    const totalRooms = await prisma.room.count({ where });
 
     const rooms = await prisma.room.findMany({
       where,
@@ -320,23 +326,27 @@ const getOccupancy = async (req, res) => {
         }
       },
       orderBy: { roomNumber: 'asc' },
+      skip,
+      take: limit,
     });
 
     const result = [];
     rooms.forEach(room => {
       if (room.occupants.length === 0) {
-        if (studentName) return;
-        
-        result.push({
-          roomId: room.id,
-          roomNumber: room.roomNumber,
-          hostel: room.hostel.name || 'No block',
-          studentId: null,
-          studentName: 'No Student',
-          regNo: '-',
-          branch: '-',
-          semester: '-',
-        });
+        if (!studentName) {
+          result.push({
+            roomId: room.id,
+            roomNumber: room.roomNumber,
+            hostel: room.hostel.name || 'No block',
+            capacity: room.capacity,
+            occupantCount: 0,
+            studentId: null,
+            studentName: 'No Student',
+            regNo: '-',
+            branch: '-',
+            semester: '-',
+          });
+        }
       } else {
         room.occupants.forEach(occ => {
           if (studentName && !occ.user.name.toLowerCase().includes(studentName.toLowerCase().trim())) {
@@ -346,6 +356,8 @@ const getOccupancy = async (req, res) => {
             roomId: room.id,
             roomNumber: room.roomNumber,
             hostel: room.hostel.name || 'No block',
+            capacity: room.capacity,
+            occupantCount: room.occupants.length,
             studentId: occ.userId,
             studentName: occ.user.name,
             regNo: occ.regNo,
@@ -356,7 +368,15 @@ const getOccupancy = async (req, res) => {
       }
     });
 
-    res.json(result);
+    res.json({
+      occupancy: result,
+      pagination: {
+        page,
+        limit,
+        totalRooms,
+        totalPages: Math.ceil(totalRooms / limit) || 1,
+      }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Could not fetch occupancy details' });

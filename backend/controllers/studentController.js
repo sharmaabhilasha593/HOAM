@@ -204,7 +204,7 @@ const createOutpass = async (req, res) => {
     }
     catch (err) {
         console.log(err);
-        return res.status(51).json({ message: 'Could not create Outpass Request' });
+        return res.status(500).json({ message: 'Could not create Outpass Request' });
     }
 }
 

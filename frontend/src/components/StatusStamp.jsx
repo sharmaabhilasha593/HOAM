@@ -1,9 +1,40 @@
-// The "signature" visual element of the app: a rotated rubber-stamp badge
-// for request status, instead of a generic colored pill — fits the domain
-// (a gate pass that literally gets stamped) rather than decorating it.
+import { Clock, CheckCircle2, XCircle, LogOut as OutIcon, Home } from 'lucide-react';
+
 const StatusStamp = ({ status }) => {
-  const label = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }[status] || status;
-  return <span className={`stamp stamp-${status}`}>{label}</span>;
+  const normalized = (status || '').toLowerCase();
+
+  let label = status || 'Unknown';
+  let className = 'stamp stamp-neutral';
+  let Icon = Clock;
+
+  if (normalized === 'pending') {
+    label = 'Pending';
+    className = 'stamp stamp-pending';
+    Icon = Clock;
+  } else if (normalized === 'approved') {
+    label = 'Approved';
+    className = 'stamp stamp-approved';
+    Icon = CheckCircle2;
+  } else if (normalized === 'rejected') {
+    label = 'Rejected';
+    className = 'stamp stamp-rejected';
+    Icon = XCircle;
+  } else if (normalized === 'out') {
+    label = 'Checked Out';
+    className = 'stamp stamp-info';
+    Icon = OutIcon;
+  } else if (normalized === 'returned') {
+    label = 'Returned';
+    className = 'stamp stamp-approved';
+    Icon = Home;
+  }
+
+  return (
+    <span className={className}>
+      <Icon size={13} style={{ flexShrink: 0 }} />
+      <span>{label}</span>
+    </span>
+  );
 };
 
 export default StatusStamp;

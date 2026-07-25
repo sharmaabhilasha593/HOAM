@@ -89,3 +89,11 @@
                         | creation/management tab, and dynamic hostel filters.         | Approval UI
    Profile.jsx          | Displayed currentRoom.hostel.name, preferred room details,   | Detailed Student Profile View
                         | and student vacate request history.  
+
+
+
+
+
+
+
+

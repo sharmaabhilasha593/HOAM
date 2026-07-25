@@ -10,12 +10,11 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
-}
-
-enum Role {
+}enum Role {
   student
   warden
   guard
+  admin
 }
 
 enum RequestStatus {
@@ -60,7 +59,7 @@ model StudentProfile {
   branch        String
   semester      Int
   currentRoomId Int?    @map("current_room_id")
-  currentRoom   Room?   @relation(fields: [currentRoomId], references: [id])
+  currentRoom   Room?   @relation(fields: [currentRoomId], references: [id], onDelete: SetNull)
 
   roomRequests   RoomRequest[]
   outpasses      Outpass[]
@@ -116,16 +115,16 @@ model Room {
 model RoomRequest {
   id                Int            @id @default(autoincrement())
   studentId         Int            @map("student_id")
-  student           StudentProfile @relation(fields: [studentId], references: [userId])
+  student           StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
   preferredHostelId Int?           @map("preferred_hostel_id")
-  preferredHostel   Hostel?        @relation(fields: [preferredHostelId], references: [id])
+  preferredHostel   Hostel?        @relation(fields: [preferredHostelId], references: [id], onDelete: SetNull)
   preferredRoomId   Int?           @map("preferred_room_id")
-  preferredRoom     Room?          @relation("PreferredRoom", fields: [preferredRoomId], references: [id])
+  preferredRoom     Room?          @relation("PreferredRoom", fields: [preferredRoomId], references: [id], onDelete: SetNull)
   status            RequestStatus  @default(pending)
   assignedRoomId    Int?           @map("assigned_room_id")
-  assignedRoom      Room?          @relation("AssignedRoom", fields: [assignedRoomId], references: [id])
+  assignedRoom      Room?          @relation("AssignedRoom", fields: [assignedRoomId], references: [id], onDelete: SetNull)
   processedById     Int?           @map("processed_by")
-  processedBy       WardenProfile? @relation(fields: [processedById], references: [userId])
+  processedBy       WardenProfile? @relation(fields: [processedById], references: [userId], onDelete: SetNull)
   remarks           String?
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
@@ -137,10 +136,10 @@ model RoomRequest {
 model VacateRequest {
   id            Int            @id @default(autoincrement())
   studentId     Int            @map("student_id")
-  student       StudentProfile @relation(fields: [studentId], references: [userId])
+  student       StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
   status        RequestStatus  @default(pending)
   processedById Int?           @map("processed_by")
-  processedBy   WardenProfile? @relation(fields: [processedById], references: [userId])
+  processedBy   WardenProfile? @relation(fields: [processedById], references: [userId], onDelete: SetNull)
   remarks       String?
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @updatedAt @map("updated_at")
@@ -152,21 +151,21 @@ model VacateRequest {
 model Outpass {
   id           Int            @id @default(autoincrement())
   studentId    Int            @map("student_id")
-  student      StudentProfile @relation(fields: [studentId], references: [userId])
+  student      StudentProfile @relation(fields: [studentId], references: [userId], onDelete: Cascade)
   reason       String
   destination  String?
   fromDate     DateTime       @map("from_date")
   toDate       DateTime       @map("to_date")
   status       RequestStatus  @default(pending)
   approvedById Int?           @map("approved_by")
-  approvedBy   WardenProfile? @relation(fields: [approvedById], references: [userId])
+  approvedBy   WardenProfile? @relation(fields: [approvedById], references: [userId], onDelete: SetNull)
   createdAt    DateTime       @default(now()) @map("created_at")
   updatedAt    DateTime       @updatedAt @map("updated_at")
 
   guardVerified Boolean   @default(false) @map("guard_verified")
   verifiedAt    DateTime? @map("verified_at")
   verifiedById  Int?      @map("verified_by")
-  verifiedBy    User?     @relation(fields: [verifiedById], references: [id])
+  verifiedBy    User?     @relation(fields: [verifiedById], references: [id], onDelete: SetNull)
 
   @@index([status])
   @@index([studentId])

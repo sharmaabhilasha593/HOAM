@@ -1,81 +1,159 @@
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import {
+  LayoutDashboard,
+  Users,
+  ShieldCheck,
+  Shield,
+  Building2,
+  BedDouble,
+  FileText,
+  BarChart3,
+  User,
+  LogOut,
+  Building,
+  CheckSquare,
+  LogOut as LeaveIcon,
+  Home,
+} from 'lucide-react';
 
-const DashboardIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="3" y="3" width="7" height="9" rx="1.5" />
-    <rect x="14" y="3" width="7" height="5" rx="1.5" />
-    <rect x="14" y="12" width="7" height="9" rx="1.5" />
-    <rect x="3" y="16" width="7" height="5" rx="1.5" />
-  </svg>
-);
-
-const ProfileIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-  </svg>
-);
-
-const LogoutIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-    <path d="M16 17l5-5-5-5" />
-    <path d="M21 12H9" />
-  </svg>
-);
-
-const roleHome = { student: '/student', warden: '/warden', guard: '/guard' };
-
-// Left sidebar nav — replaces the old top Navbar. Fixed to the left,
-// content pages get `margin-left: var(--sidebar-w)` from index.css.
-const Sidebar = () => {
+const Sidebar = ({ activeTab, onTabSelect }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
   if (!user) return null;
 
-  const home = roleHome[user.role] || '/';
-  const isDashboard = location.pathname === home;
-  const isProfile = location.pathname.startsWith('/profile');
-
   const handleLogout = () => {
     logout();
     navigate('/login');
   };
 
+  const handleNavClick = (tabId, path) => {
+    if (onTabSelect) {
+      onTabSelect(tabId);
+    } else if (path) {
+      navigate(path);
+    }
+  };
+
+  // Nav menu items per role
+  const getNavItems = () => {
+    switch (user.role) {
+      case 'admin':
+        return [
+          { id: 'dashboard', label: 'Overview', icon: LayoutDashboard, path: '/admin' },
+          { id: 'students', label: 'Students', icon: Users, path: '/admin' },
+          { id: 'wardens', label: 'Wardens', icon: ShieldCheck, path: '/admin' },
+          { id: 'guards', label: 'Guards', icon: Shield, path: '/admin' },
+          { id: 'hostels', label: 'Hostels', icon: Building2, path: '/admin' },
+          { id: 'rooms', label: 'Rooms & Occupancy', icon: BedDouble, path: '/admin' },
+          { id: 'outpasses', label: 'Outpasses & Audit', icon: FileText, path: '/admin' },
+          { id: 'reports', label: 'System Reports', icon: BarChart3, path: '/admin' },
+          { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
+        ];
+      case 'warden':
+        return [
+          { id: 'dashboard', label: 'Overview', icon: LayoutDashboard, path: '/warden' },
+          { id: 'room-requests', label: 'Room Requests', icon: CheckSquare, path: '/warden' },
+          { id: 'vacate-requests', label: 'Vacate Requests', icon: LeaveIcon, path: '/warden' },
+          { id: 'occupancy', label: 'Room Occupancy', icon: BedDouble, path: '/warden' },
+          { id: 'rooms', label: 'Manage Rooms', icon: Building, path: '/warden' },
+          { id: 'outpasses', label: 'Outpasses', icon: FileText, path: '/warden' },
+          { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
+        ];
+      case 'student':
+        return [
+          { id: 'room', label: 'Room Allotment', icon: Home, path: '/student' },
+          { id: 'vacate', label: 'Room Vacate', icon: LeaveIcon, path: '/student' },
+          { id: 'outpass', label: 'My Outpasses', icon: FileText, path: '/student' },
+          { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
+        ];
+      case 'guard':
+        return [
+          { id: 'outpasses', label: 'Gate Outpasses', icon: FileText, path: '/guard' },
+          { id: 'profile', label: 'Profile', icon: User, path: '/profile' },
+        ];
+      default:
+        return [{ id: 'profile', label: 'Profile', icon: User, path: '/profile' }];
+    }
+  };
+
+  const navItems = getNavItems();
+
   return (
     <aside className="sidebar">
-      <div className="sidebar-brand">
-        <span className="sidebar-brand-mark">H</span>
-        <span className="sidebar-brand-text">HMS</span>
+      {/* Brand Header */}
+      <div className="sidebar-brand" onClick={() => navigate(`/${user.role}`)} style={{ cursor: 'pointer' }}>
+        <div className="sidebar-logo">
+          <Building2 size={20} />
+        </div>
+        <div className="sidebar-brand-title">
+          <span className="brand-name">HOAM</span>
+          <span className="brand-sub">Hostel Admin</span>
+        </div>
       </div>
 
-      <div className="sidebar-role">
-        <span className="sidebar-role-dot" />
-        {user.role}
+      {/* Role Pill */}
+      <div className="sidebar-role-badge">
+        <span className="role-dot" />
+        <span className="role-text">{user.role} workspace</span>
       </div>
 
+      {/* Navigation Links */}
       <nav className="sidebar-nav">
-        <Link to={home} className={`sidebar-link ${isDashboard ? 'active' : ''}`}>
-          <DashboardIcon /> Dashboard
-        </Link>
-        <Link to="/profile" className={`sidebar-link ${isProfile ? 'active' : ''}`}>
-          <ProfileIcon /> Profile
-        </Link>
+        <div className="nav-section-title">Navigation</div>
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const isProfilePage = location.pathname.startsWith('/profile');
+          const isCurrentRoute = location.pathname === item.path;
+          
+          let isActive = false;
+          if (item.id === 'profile') {
+            isActive = isProfilePage || activeTab === 'profile';
+          } else if (onTabSelect) {
+            isActive = activeTab === item.id && !isProfilePage;
+          } else {
+            isActive = isCurrentRoute && !isProfilePage;
+          }
+
+          return (
+            <button
+              key={item.id}
+              className={`sidebar-link ${isActive ? 'active' : ''}`}
+              onClick={() => {
+                if (item.id === 'profile') {
+                  navigate('/profile');
+                } else if (isProfilePage) {
+                  navigate(`/${user.role}`);
+                  if (onTabSelect) setTimeout(() => onTabSelect(item.id), 50);
+                } else {
+                  handleNavClick(item.id, item.path);
+                }
+              }}
+              type="button"
+            >
+              <Icon size={18} className="nav-icon" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
+      {/* User Footer Card */}
       <div className="sidebar-footer">
         <div className="sidebar-user">
-          <span className="sidebar-avatar">{user.name?.charAt(0).toUpperCase()}</span>
+          <div className="sidebar-avatar">
+            {user.name?.charAt(0).toUpperCase() || 'U'}
+          </div>
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">{user.name}</div>
             <div className="sidebar-user-email">{user.email}</div>
           </div>
         </div>
-        <button className="sidebar-logout" onClick={handleLogout}>
-          <LogoutIcon /> Log out
+        <button className="sidebar-logout-btn" onClick={handleLogout} title="Log out" type="button">
+          <LogOut size={16} />
+          <span>Log out</span>
         </button>
       </div>
     </aside>

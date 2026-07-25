@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Building2, UserPlus, CheckCircle2 } from 'lucide-react';
 
 const initialForm = { name: '', email: '', password: '', phone: '', role: 'student', regNo: '', branch: '', semester: '' };
 
@@ -21,77 +22,87 @@ const Register = () => {
       setSuccess(true);
       setTimeout(() => navigate('/login'), 1200);
     } catch (err) {
-      setError(err.message);
+      setError(err.message || 'Registration failed');
     }
   };
 
   return (
     <div className="auth-shell">
-      <div className="card auth-card">
-        <div className="eyebrow">Hostel Allotment &amp; Outpass System</div>
-        <h2>Create account</h2>
+      <div className="auth-card" style={{ maxWidth: 500 }}>
+        <div className="auth-brand">
+          <div className="auth-brand-logo">
+            <Building2 size={24} />
+          </div>
+          <div>
+            <div className="auth-eyebrow">Student Registration</div>
+            <h2 className="auth-title" style={{ margin: 0 }}>Create Account</h2>
+          </div>
+        </div>
 
-        <form onSubmit={handleSubmit}>
+        <form onSubmit={handleSubmit} style={{ marginTop: 20 }}>
           <div className="field">
-            <label htmlFor="name">Full name</label>
-            <input id="name" name="name" required value={form.name} onChange={handleChange} />
+            <label htmlFor="name">Full Name <span className="required-star">*</span></label>
+            <input id="name" name="name" required placeholder="e.g. Rahul Sharma" value={form.name} onChange={handleChange} />
           </div>
-          <div className="field">
-            <label htmlFor="email">Email</label>
-            <input id="email" name="email" type="email" required value={form.email} onChange={handleChange} />
-          </div>
-          <div className="field">
-            <label htmlFor="phone">Phone</label>
-            <input
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="field">
+              <label htmlFor="email">Email <span className="required-star">*</span></label>
+              <input id="email" name="email" type="email" required placeholder="student@edu.in" value={form.email} onChange={handleChange} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="phone">Phone Number <span className="required-star">*</span></label>
+              <input
                 id="phone"
                 name="phone"
                 type="tel"
                 pattern="[0-9]{10}"
                 required
+                placeholder="10-digit phone"
                 value={form.phone}
                 onChange={handleChange}
-                placeholder="Enter phone number"
-            />
+              />
+            </div>
           </div>
+
           <div className="field">
-            <label htmlFor="password">Password</label>
-            <input id="password" name="password" type="password" required minLength={6} value={form.password} onChange={handleChange} />
+            <label htmlFor="password">Password <span className="required-star">*</span></label>
+            <input id="password" name="password" type="password" required minLength={6} placeholder="Min 6 characters" value={form.password} onChange={handleChange} />
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+            <div className="field">
+              <label htmlFor="regNo">Reg Number <span className="required-star">*</span></label>
+              <input id="regNo" name="regNo" required placeholder="e.g. 2024501" value={form.regNo} onChange={handleChange} />
+            </div>
+
+            <div className="field">
+              <label htmlFor="semester">Semester <span className="required-star">*</span></label>
+              <input id="semester" name="semester" type="number" min="1" max="8" required placeholder="1-8" value={form.semester} onChange={handleChange} />
+            </div>
+          </div>
+
           <div className="field">
-            <label htmlFor="role">Role</label>
-            <select id="role" name="role" value={form.role} onChange={handleChange}>
-              <option value="student">Student</option>
-              <option value="warden">Warden / Admin</option>
-              <option value="guard">Guard</option>
-            </select>
+            <label htmlFor="branch">Academic Branch <span className="required-star">*</span></label>
+            <input id="branch" name="branch" required placeholder="e.g. Computer Science & Engineering" value={form.branch} onChange={handleChange} />
           </div>
-          {form.role === 'student' && (
-            <>
-              <div className="field">
-                <label htmlFor="regNo">Registration number</label>
-                <input id="regNo" name="regNo" required value={form.regNo} onChange={handleChange} />
-              </div>
-              <div className="field">
-                <label htmlFor="branch">Branch</label>
-                <input id="branch" name="branch" required value={form.branch} onChange={handleChange} placeholder="e.g. Computer Science" />
-              </div>
-              <div className="field">
-                <label htmlFor="semester">Semester</label>
-                <input id="semester" name="semester" type="number" min="1" max="8" required value={form.semester} onChange={handleChange} />
-              </div>
-            </>
+
+          {error && <div className="error-text" style={{ marginBottom: 16 }}>{error}</div>}
+          {success && (
+            <div style={{ color: 'var(--success-text)', backgroundColor: 'var(--success-bg)', padding: 10, borderRadius: 'var(--radius-md)', marginBottom: 16, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <CheckCircle2 size={16} /> Account registered! Redirecting to sign in...
+            </div>
           )}
 
-          {error && <p className="error-text">{error}</p>}
-          {success && <p style={{ color: 'var(--stamp-green)', fontSize: 13 }}>Registered — redirecting to sign in…</p>}
-
-          <button className="btn btn-primary btn-block" type="submit" disabled={loading}>
-            {loading ? 'Creating account…' : 'Register'}
+          <button className="btn btn-primary btn-block btn-lg" type="submit" disabled={loading || success}>
+            <UserPlus size={18} />
+            {loading ? 'Creating Account...' : 'Complete Registration'}
           </button>
         </form>
 
-        <p className="help-text" style={{ marginTop: 16 }}>
-          Already have an account? <Link to="/login">Sign in</Link>
+        <p className="help-text" style={{ marginTop: 20, textAlign: 'center' }}>
+          Already have an account? <Link to="/login" style={{ fontWeight: 600, color: 'var(--primary)' }}>Sign in</Link>
         </p>
       </div>
     </div>

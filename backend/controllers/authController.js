@@ -2,44 +2,46 @@ const prisma = require("../lib/prisma");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 
-//register user
-const register = async(req,res)=>{
-    try{
-        const { name, email, password, role, regNo, branch, semester,phone } = req.body;
-        if (!name || !email || !password || !role) {
-        return res.status(400).json({ message: 'name, email, password, and role are required' });
+// register user (public registration is restricted to students ONLY)
+const register = async(req, res) => {
+    try {
+        const { name, email, password, regNo, branch, semester, phone } = req.body;
+        if (!name || !email || !password) {
+            return res.status(400).json({ message: 'name, email, and password are required' });
         }
-        if (!['student', 'warden', 'guard'].includes(role)) {
-        return res.status(400).json({ message: 'Invalid role' });
-        }
-        if (role === 'student' && (!regNo || !branch || !semester)) {
-        return res.status(400).json({ message: 'regNo, branch, and semester are required for students' });
+        if (!regNo || !branch || !semester) {
+            return res.status(400).json({ message: 'regNo, branch, and semester are required for student registration' });
         }
 
-        const existingUser=await prisma.user.findUnique({
-            where:{email}
-        })
+        const role = 'student'; // Always force role = student for public registration
 
-        if(existingUser){
-            return res.status(400).json({message:"User already exists"});
+        const existingUser = await prisma.user.findUnique({
+            where: { email }
+        });
+
+        if (existingUser) {
+            return res.status(400).json({ message: "User with this email already exists" });
+        }
+
+        const existingRegNo = await prisma.studentProfile.findUnique({
+            where: { regNo }
+        });
+
+        if (existingRegNo) {
+            return res.status(400).json({ message: "Student with this registration number already exists" });
         }
 
         const passwordHash = await bcrypt.hash(password, 10);
         const user = await prisma.$transaction(async (tx) => {
             const created = await tx.user.create({
-            data: { name, email, passwordHash, role, phone },
-        });
-    
-        if (role === 'student') {
-            await tx.studentProfile.create({
-            data: { userId: created.id, regNo, branch, semester: Number(semester) },
+                data: { name, email, passwordHash, role, phone },
             });
-        } else if (role === 'warden') {
-            await tx.wardenProfile.create({ data: { userId: created.id } });
-        }
-        // role === 'guard': no profile table exists for guards yet — nothing to insert.
-    
-        return created;
+
+            await tx.studentProfile.create({
+                data: { userId: created.id, regNo, branch, semester: Number(semester) },
+            });
+
+            return created;
         });
 
         res.status(200).json({
@@ -47,9 +49,9 @@ const register = async(req,res)=>{
             user: { id: user.id, name: user.name, email: user.email, role: user.role },
         });
     }
-    catch(err){
+    catch(err) {
         console.error(err);
-        res.status(500).json({message:"Server error"});
+        res.status(500).json({ message: "Server error during registration" });
     }
 }
 
