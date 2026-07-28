@@ -9,5 +9,6 @@ router.use(authMiddleware, roleMiddleware('guard'));
 router.get('/outpasses', getApprovedOutpasses);
 router.get('/outpasses/verify/:regNo', verifyOutpass);
 router.patch('/outpasses/:id/verify', verifyOutpassById);
- 
+router.patch('/verify-outpass/:id', verifyOutpassById);
+
 module.exports = router;

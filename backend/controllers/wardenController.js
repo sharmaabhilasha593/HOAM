@@ -177,12 +177,15 @@ const getOutpasses = async (req, res) => {
         student: {
           select: {
             regNo: true,
+            branch: true,
+            semester: true,
             user: { select: { name: true } },
             currentRoom: {
               include: { hostel: true }
             }
           }
         },
+        approvedBy: { include: { user: { select: { name: true } } } },
         verifiedBy: { select: { name: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -209,6 +212,21 @@ const updateOutpass = async (req, res) => {
       data: {
         status: action === 'approve' ? 'approved' : 'rejected',
         approvedById: req.user.id,
+      },
+      include: {
+        student: {
+          select: {
+            regNo: true,
+            branch: true,
+            semester: true,
+            user: { select: { name: true } },
+            currentRoom: {
+              include: { hostel: true }
+            }
+          }
+        },
+        approvedBy: { include: { user: { select: { name: true } } } },
+        verifiedBy: { select: { name: true } },
       },
     });
     res.json(updated);

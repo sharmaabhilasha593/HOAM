@@ -537,6 +537,8 @@ const getOutpassesForAdmin = async (req, res) => {
         student: {
           select: {
             regNo: true,
+            branch: true,
+            semester: true,
             user: { select: { name: true } },
             currentRoom: {
               include: { hostel: true },
@@ -544,7 +546,7 @@ const getOutpassesForAdmin = async (req, res) => {
           },
         },
         approvedBy: {
-          select: {
+          include: {
             user: { select: { name: true } },
           },
         },
@@ -558,6 +560,77 @@ const getOutpassesForAdmin = async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Could not fetch outpasses' });
+  }
+};
+
+// GET /api/admin/students/:studentId
+const getStudentProfileForAdmin = async (req, res) => {
+  try {
+    const studentId = Number(req.params.studentId);
+    const student = await prisma.studentProfile.findUnique({
+      where: { userId: studentId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            phone: true,
+            role: true,
+          },
+        },
+        currentRoom: {
+          include: { hostel: true },
+        },
+        roomRequests: {
+          include: {
+            preferredHostel: true,
+            preferredRoom: true,
+            assignedRoom: { include: { hostel: true } },
+            processedBy: { include: { user: { select: { name: true } } } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        vacateRequests: {
+          include: {
+            processedBy: { include: { user: { select: { name: true } } } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        outpasses: {
+          include: {
+            approvedBy: { include: { user: { select: { name: true } } } },
+            verifiedBy: { select: { name: true } },
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+
+    if (!student) {
+      return res.status(404).json({ message: 'Student profile not found' });
+    }
+
+    res.json({
+      id: student.user.id,
+      name: student.user.name,
+      email: student.user.email,
+      phone: student.user.phone,
+      role: student.user.role,
+      user: student.user,
+      student: {
+        regNo: student.regNo,
+        branch: student.branch,
+        semester: student.semester,
+        currentRoom: student.currentRoom,
+        roomRequests: student.roomRequests,
+        vacateRequests: student.vacateRequests,
+        outpasses: student.outpasses,
+      },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: 'Could not fetch student details' });
   }
 };
 
@@ -577,4 +650,5 @@ module.exports = {
   updateRoomForAdmin,
   getOccupancyForAdmin,
   getOutpassesForAdmin,
+  getStudentProfileForAdmin,
 };

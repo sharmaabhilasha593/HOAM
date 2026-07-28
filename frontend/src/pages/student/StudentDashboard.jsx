@@ -248,7 +248,11 @@ const StudentDashboard = () => {
                         <td>{r.preferredRoom?.roomNumber || 'Any'}</td>
                         <td><StatusStamp status={r.status} /></td>
                         <td>
-                          {r.assignedRoomNumber ? (
+                          {r.assignedRoom ? (
+                            <span className="badge badge-green">
+                              {r.assignedRoom.hostel?.name} - Room {r.assignedRoom.roomNumber}
+                            </span>
+                          ) : r.assignedRoomNumber ? (
                             <span className="badge badge-green">
                               {r.assignedHostel} - {r.assignedRoomNumber}
                             </span>

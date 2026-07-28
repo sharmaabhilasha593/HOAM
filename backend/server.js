@@ -16,14 +16,14 @@ app.use('/api/student', require('./routes/studentRoutes'));
 app.use('/api/warden', require('./routes/wardenRoutes'));
 app.use('/api/guard', require('./routes/guardRoutes'));
 app.use('/api/users', require('./routes/userRoutes'));
+app.use('/api/profile', require('./routes/userRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
-
-
-app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
 
 app.get('/',(req,res)=>{
     res.send('Hostel Management System Backend is running');
 });
+
+app.use((req, res) => res.status(404).json({ message: 'Route not found' }));
   
 const PORT= process.env.PORT || 5000;
 

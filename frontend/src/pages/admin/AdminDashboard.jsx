@@ -5,6 +5,7 @@ import StatusStamp from '../../components/StatusStamp';
 import Modal from '../../components/Modal';
 import EmptyState from '../../components/EmptyState';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import StudentDetailsModal from '../../components/StudentDetailsModal';
 import { useAuth } from '../../context/AuthContext';
 import api from '../../services/api';
 import {
@@ -23,6 +24,7 @@ import {
   Filter,
   CheckCircle2,
   User,
+  Eye,
 } from 'lucide-react';
 
 const AdminDashboard = () => {
@@ -31,6 +33,9 @@ const AdminDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Modal for Student Details
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
 
   // Stats / Reports state
   const [reports, setReports] = useState({
@@ -52,7 +57,8 @@ const AdminDashboard = () => {
   const [hostels, setHostels] = useState([]);
   const [outpasses, setOutpasses] = useState([]);
 
-  // Filters for Students tab (Requirement #8: In admin dashboard they should appear in students tab)
+  // Filters for Students tab (Requirement #8 & Admin 1)
+  const [studentNameFilter, setStudentNameFilter] = useState('');
   const [studentHostelFilter, setStudentHostelFilter] = useState('All');
   const [studentRoomFilter, setStudentRoomFilter] = useState('');
 
@@ -369,18 +375,21 @@ const AdminDashboard = () => {
     }
   };
 
-  // Filtered Students list (Requirement #8: in admin dashboard filters appear in students tab)
+  // Filtered Students list (Requirement #8 & Admin 1)
   const filteredStudents = useMemo(() => {
     return students.filter((st) => {
+      const nameMatch =
+        !studentNameFilter.trim() ||
+        (st.name || '').toLowerCase().includes(studentNameFilter.toLowerCase().trim());
       const hostelMatch =
         studentHostelFilter === 'All' ||
         st.student?.currentRoom?.hostel?.name === studentHostelFilter;
       const roomMatch =
         !studentRoomFilter ||
         (st.student?.currentRoom?.roomNumber || '').toLowerCase().includes(studentRoomFilter.toLowerCase());
-      return hostelMatch && roomMatch;
+      return nameMatch && hostelMatch && roomMatch;
     });
-  }, [students, studentHostelFilter, studentRoomFilter]);
+  }, [students, studentNameFilter, studentHostelFilter, studentRoomFilter]);
 
   const getPageTitle = () => {
     switch (tab) {
@@ -479,8 +488,20 @@ const AdminDashboard = () => {
             </button>
           </div>
 
-          {/* Filters Bar (Requirement #8) */}
+          {/* Filters Bar (Requirement #8 & Admin 1) */}
           <div className="filter-bar">
+            <div className="filter-group">
+              <Search size={16} style={{ color: 'var(--text-muted)' }} />
+              <span className="filter-label">Student Name:</span>
+              <input
+                type="text"
+                placeholder="Search by name..."
+                value={studentNameFilter}
+                onChange={(e) => setStudentNameFilter(e.target.value)}
+                style={{ width: 180 }}
+              />
+            </div>
+
             <div className="filter-group">
               <Filter size={16} style={{ color: 'var(--text-muted)' }} />
               <span className="filter-label">Hostel:</span>
@@ -517,19 +538,27 @@ const AdminDashboard = () => {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Student</th>
+                    <th>Student Name</th>
                     <th>Email</th>
                     <th>Phone</th>
                     <th>Reg No</th>
                     <th>Branch</th>
                     <th>Semester</th>
                     <th>Current Room</th>
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredStudents.map((st) => (
                     <tr key={st.id}>
-                      <td style={{ fontWeight: 600 }}>{st.name}</td>
+                      <td>
+                        <button
+                          style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600, padding: 0, textDecoration: 'underline' }}
+                          onClick={() => setSelectedStudentId(st.id)}
+                        >
+                          {st.name}
+                        </button>
+                      </td>
                       <td>{st.email}</td>
                       <td>{st.phone || '-'}</td>
                       <td><span className="badge badge-blue">{st.student?.regNo || '-'}</span></td>
@@ -543,6 +572,14 @@ const AdminDashboard = () => {
                         ) : (
                           <span className="badge badge-amber">Unassigned</span>
                         )}
+                      </td>
+                      <td>
+                        <button
+                          className="btn btn-secondary btn-sm"
+                          onClick={() => setSelectedStudentId(st.id)}
+                        >
+                          <Eye size={14} /> Student Details
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -787,6 +824,7 @@ const AdminDashboard = () => {
                       <th>Student Name</th>
                       <th>Reg No</th>
                       <th>Branch</th>
+                      <th>Semester</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -801,11 +839,21 @@ const AdminDashboard = () => {
                             {row.occupantCount || 0} / {row.capacity}
                           </span>
                         </td>
-                        <td style={{ fontWeight: row.studentId ? 600 : 400, color: row.studentId ? 'var(--text-heading)' : 'var(--text-muted)' }}>
-                          {row.studentName}
+                        <td>
+                          {row.studentId ? (
+                            <button
+                              style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600, padding: 0, textDecoration: 'underline' }}
+                              onClick={() => setSelectedStudentId(row.studentId)}
+                            >
+                              {row.studentName}
+                            </button>
+                          ) : (
+                            row.studentName
+                          )}
                         </td>
                         <td>{row.regNo}</td>
                         <td>{row.branch}</td>
+                        <td>{row.semester && row.semester !== '-' ? `Sem ${row.semester}` : '-'}</td>
                         <td>
                           <div style={{ display: 'flex', gap: 6 }}>
                             <button
@@ -1068,6 +1116,13 @@ const AdminDashboard = () => {
           </div>
         </form>
       </Modal>
+
+      {/* MODAL: Student Details */}
+      <StudentDetailsModal
+        isOpen={Boolean(selectedStudentId)}
+        onClose={() => setSelectedStudentId(null)}
+        studentId={selectedStudentId}
+      />
     </Layout>
   );
 };

@@ -16,6 +16,7 @@ const {
   updateRoomForAdmin,
   getOccupancyForAdmin,
   getOutpassesForAdmin,
+  getStudentProfileForAdmin,
 } = require('../controllers/adminController');
 const authMiddleware = require('../middleware/authMiddleware');
 const roleMiddleware = require('../middleware/roleMiddleware');
@@ -30,6 +31,7 @@ router.post('/guards', createGuard);
 router.get('/guards', getGuards);
 
 router.get('/students', getStudents);
+router.get('/students/:studentId', getStudentProfileForAdmin);
 
 router.delete('/users/:id', deleteUser);
 

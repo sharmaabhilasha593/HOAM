@@ -6,7 +6,16 @@ const getApprovedOutpasses = async (req, res) => {
     const outpasses = await prisma.outpass.findMany({
       where: { status: 'approved' },
       include: {
-        student: { select: { regNo: true, user: { select: { name: true } } } },
+        student: {
+          select: {
+            regNo: true,
+            branch: true,
+            semester: true,
+            user: { select: { name: true, email: true } },
+            currentRoom: { include: { hostel: true } },
+          },
+        },
+        approvedBy: { include: { user: { select: { name: true } } } },
         verifiedBy: { select: { name: true } },
       },
       orderBy: { fromDate: 'asc' },
@@ -33,6 +42,7 @@ const verifyOutpass = async (req, res) => {
       },
       include: {
         student: { select: { regNo: true, branch: true, user: { select: { name: true } } } },
+        approvedBy: { include: { user: { select: { name: true } } } },
         verifiedBy: { select: { name: true } },
       },
     });
@@ -46,6 +56,7 @@ const verifyOutpass = async (req, res) => {
       orderBy: { createdAt: 'desc' },
       include: {
         student: { select: { regNo: true, branch: true, user: { select: { name: true } } } },
+        approvedBy: { include: { user: { select: { name: true } } } },
         verifiedBy: { select: { name: true } },
       },
     });
@@ -83,7 +94,18 @@ const verifyOutpassById = async (req, res) => {
     }
 
     if (new Date() > new Date(outpass.toDate)) {
-      return res.status(400).json({ message: 'Outpass has expired and cannot be verified' });
+      const rejected = await prisma.outpass.update({
+        where: { id },
+        data: {
+          status: 'rejected',
+        },
+        include: {
+          student: { select: { regNo: true, branch: true, semester: true, user: { select: { name: true } } } },
+          approvedBy: { include: { user: { select: { name: true } } } },
+          verifiedBy: { select: { name: true } },
+        },
+      });
+      return res.status(400).json({ message: 'Outpass has expired and has been marked as rejected', outpass: rejected });
     }
 
     const updated = await prisma.outpass.update({
@@ -94,12 +116,13 @@ const verifyOutpassById = async (req, res) => {
         verifiedById: req.user.id,
       },
       include: {
-        student: { select: { regNo: true, user: { select: { name: true } } } },
+        student: { select: { regNo: true, branch: true, semester: true, user: { select: { name: true } } } },
+        approvedBy: { include: { user: { select: { name: true } } } },
         verifiedBy: { select: { name: true } },
       },
     });
 
-    res.json({ message: 'Outpass verified successfully', outpass: updated });
+    res.json({ message: 'Outpass exit verified successfully at main gate', outpass: updated });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Verification failed' });

@@ -5,6 +5,8 @@ import StatCard from '../../components/StatCard';
 import Modal from '../../components/Modal';
 import EmptyState from '../../components/EmptyState';
 import LoadingSpinner from '../../components/LoadingSpinner';
+import StudentDetailsModal from '../../components/StudentDetailsModal';
+import OutpassDetailsModal from '../../components/OutpassDetailsModal';
 import api from '../../services/api.js';
 import {
   FileText,
@@ -23,6 +25,7 @@ import {
   User,
   Home,
   LogOut as LeaveIcon,
+  Eye,
 } from 'lucide-react';
 
 const WardenDashboard = () => {
@@ -115,6 +118,10 @@ const WardenDashboard = () => {
     }
   };
 
+  // Modal states for Student Details & Outpass Details
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+  const [selectedOutpass, setSelectedOutpass] = useState(null);
+
   const loadOccupancy = async (room = occupancySearchRoom, name = occupancySearchName) => {
     setLoadingOccupancy(true);
     try {
@@ -122,7 +129,7 @@ const WardenDashboard = () => {
       if (room.trim()) params.roomNumber = room.trim();
       if (name.trim()) params.studentName = name.trim();
       const res = await api.get('/warden/occupancy', { params });
-      setOccupancyData(res.data || []);
+      setOccupancyData(Array.isArray(res.data) ? res.data : (res.data.occupancy || []));
       setOccupancyPage(1);
     } catch (err) {
       console.error(err);
@@ -350,44 +357,52 @@ const WardenDashboard = () => {
         <div>
           <div className="stat-row">
             <StatCard icon={Home} label="Pending Room Requests" value={pendingRoomCount} tone="amber" sub="Awaiting allotment" />
-            <StatCard icon={LeaveIcon} label="Pending Vacate Requests" value={pendingVacateCount} tone="red" sub="Awaiting checkout" />
             <StatCard icon={FileText} label="Pending Outpasses" value={pendingOutpassCount} tone="blue" sub="Awaiting approval" />
+            <StatCard icon={LeaveIcon} label="Pending Vacate Requests" value={pendingVacateCount} tone="red" sub="Awaiting checkout" />
             <StatCard icon={BedDouble} label="Total Hostels" value={hostelsList.length} tone="purple" sub="Managed blocks" />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 20, marginTop: 24 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, marginTop: 24 }}>
+            {/* Summary Card: Pending Room Requests */}
             <div className="card">
-              <div className="card-title">
-                <span>Action Items</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Pending Room Requests</h3>
+                <span className="badge badge-amber">{pendingRoomCount} pending</span>
               </div>
-              <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-                You have {pendingRoomCount + pendingVacateCount + pendingOutpassCount} pending items that require warden decision.
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 16 }}>
+                Review student room allotment requests and assign room numbers.
               </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button className="btn btn-primary btn-sm" onClick={() => setTab('room-requests')}>
-                  Review Room Requests ({pendingRoomCount})
-                </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setTab('outpasses')}>
-                  Review Outpasses ({pendingOutpassCount})
-                </button>
-              </div>
+              <button className="btn btn-primary btn-sm" onClick={() => setTab('room-requests')}>
+                Manage Room Requests ({pendingRoomCount})
+              </button>
             </div>
 
+            {/* Summary Card: Pending Outpass Requests */}
             <div className="card">
-              <div className="card-title">
-                <span>Infrastructure Shortcuts</span>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Pending Outpass Requests</h3>
+                <span className="badge badge-blue">{pendingOutpassCount} pending</span>
               </div>
-              <p style={{ color: 'var(--text-muted)', marginBottom: 16 }}>
-                Quickly add new residential hostels or room inventory.
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 16 }}>
+                Review and approve student gate passes and leave applications.
               </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                <button className="btn btn-primary btn-sm" onClick={() => setShowHostelModal(true)}>
-                  <Plus size={14} /> Add Hostel Block
-                </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setShowRoomModal(true)}>
-                  <Plus size={14} /> Add Room
-                </button>
+              <button className="btn btn-primary btn-sm" onClick={() => setTab('outpasses')}>
+                Manage Outpasses ({pendingOutpassCount})
+              </button>
+            </div>
+
+            {/* Summary Card: Pending Vacate Requests */}
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>Pending Vacate Requests</h3>
+                <span className="badge badge-red">{pendingVacateCount} pending</span>
               </div>
+              <p style={{ color: 'var(--text-muted)', fontSize: 13, marginBottom: 16 }}>
+                Process student room checkout and vacate requests.
+              </p>
+              <button className="btn btn-primary btn-sm" onClick={() => setTab('vacate-requests')}>
+                Manage Vacate Requests ({pendingVacateCount})
+              </button>
             </div>
           </div>
         </div>
@@ -639,6 +654,7 @@ const WardenDashboard = () => {
                       <th>Student Name</th>
                       <th>Reg No</th>
                       <th>Branch</th>
+                      <th>Semester</th>
                       <th>Actions</th>
                     </tr>
                   </thead>
@@ -653,20 +669,42 @@ const WardenDashboard = () => {
                             {row.occupantCount || 0} / {row.capacity}
                           </span>
                         </td>
-                        <td style={{ fontWeight: row.studentId ? 600 : 400 }}>{row.studentName}</td>
-                        <td>{row.regNo}</td>
-                        <td>{row.branch}</td>
                         <td>
                           {row.studentId ? (
                             <button
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleEmptyRoom(row.studentId)}
+                              style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontWeight: 600, padding: 0, textDecoration: 'underline' }}
+                              onClick={() => setSelectedStudentId(row.studentId)}
                             >
-                              Empty Room
+                              {row.studentName}
                             </button>
                           ) : (
-                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vacant</span>
+                            row.studentName
                           )}
+                        </td>
+                        <td>{row.regNo}</td>
+                        <td>{row.branch}</td>
+                        <td>{row.semester && row.semester !== '-' ? `Sem ${row.semester}` : '-'}</td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {row.studentId ? (
+                              <>
+                                <button
+                                  className="btn btn-secondary btn-sm"
+                                  onClick={() => setSelectedStudentId(row.studentId)}
+                                >
+                                  Student Details
+                                </button>
+                                <button
+                                  className="btn btn-danger btn-sm"
+                                  onClick={() => handleEmptyRoom(row.studentId)}
+                                >
+                                  Empty Room
+                                </button>
+                              </>
+                            ) : (
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Vacant</span>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -845,26 +883,32 @@ const WardenDashboard = () => {
                           )}
                         </td>
                         <td>
-                          {isPending ? (
-                            <div style={{ display: 'flex', gap: 6 }}>
-                              <button
-                                className="btn btn-approve btn-sm"
-                                disabled={actingOn === op.id}
-                                onClick={() => decideOutpass(op.id, 'approve')}
-                              >
-                                <Check size={14} /> Approve
-                              </button>
-                              <button
-                                className="btn btn-reject btn-sm"
-                                disabled={actingOn === op.id}
-                                onClick={() => decideOutpass(op.id, 'reject')}
-                              >
-                                <X size={14} /> Reject
-                              </button>
-                            </div>
-                          ) : (
-                            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Processed</span>
-                          )}
+                          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                            {isPending && (
+                              <>
+                                <button
+                                  className="btn btn-approve btn-sm"
+                                  disabled={actingOn === op.id}
+                                  onClick={() => decideOutpass(op.id, 'approve')}
+                                >
+                                  <Check size={14} /> Approve
+                                </button>
+                                <button
+                                  className="btn btn-reject btn-sm"
+                                  disabled={actingOn === op.id}
+                                  onClick={() => decideOutpass(op.id, 'reject')}
+                                >
+                                  <X size={14} /> Reject
+                                </button>
+                              </>
+                            )}
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => setSelectedOutpass(op)}
+                            >
+                              <Eye size={14} /> Details
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -877,8 +921,22 @@ const WardenDashboard = () => {
       )}
 
       {/* ============================================================
-         CENTERED MODALS (Requirement #2)
+         CENTERED MODALS
          ============================================================ */}
+
+      {/* MODAL: Student Details */}
+      <StudentDetailsModal
+        isOpen={Boolean(selectedStudentId)}
+        onClose={() => setSelectedStudentId(null)}
+        studentId={selectedStudentId}
+      />
+
+      {/* MODAL: Outpass Details */}
+      <OutpassDetailsModal
+        isOpen={Boolean(selectedOutpass)}
+        onClose={() => setSelectedOutpass(null)}
+        outpass={selectedOutpass}
+      />
 
       {/* MODAL: Create Hostel Block */}
       <Modal isOpen={showHostelModal} onClose={() => setShowHostelModal(false)} title="Create Hostel Block">
